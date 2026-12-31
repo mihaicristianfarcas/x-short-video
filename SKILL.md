@@ -30,12 +30,12 @@ Follow these seven rules so every video shares the same calm, editorial, high-cr
 
 ### 3. Real Product, Safe & Authentic Demo Data (Git-Isolated)
 - Always record the **real running application** at 2× Retina (`60–120 fps`). Never fake HTML re-creations and never expose real personal/user data in recordings.
-- **Match reality when tying into news or real workflows:** If recreating a real-world event, bug, or protocol, research the exact public endpoint paths, headers, and payload shapes rather than inventing generic placeholders.
+- **Match reality when tying into news or real workflows:** If recreating a real-world event, bug, or protocol, verify the exact public endpoint paths, parameter keys, headers, payload shapes, and trigger timing against raw published artifacts rather than abbreviating keys or synthesizing artificial cadence (e.g., fixed-interval timers that trigger unintended beaconing alerts on user-driven events).
 - **Keep demo code off `main`:** Put any temporary demo scenarios, mock icons, or compile flags on a **dedicated git branch** (built from an isolated worktree if needed) so `main` stays untouched.
 
 ### 4. Authentic `1.0×` Human Motion (Never Global Speedup)
 Speeding up an entire screen recording (`1.5×–2×`) makes pointer moves twitchy, scrolling mechanical, and the app’s own native animations feel cheap. Always record and play back motion at **`1.0×` native real time**:
-- **Cursor motion:** Use asymmetric Fitts’s-law easing (natural wrist acceleration + long soft homing deceleration), a subtle organic curved Bezier arc, distance-scaled duration (`0.48–0.85s`), brief hover settle (`0.18–0.30s`) before clicking, and natural click dwell (`~65–75ms`). Park the cursor calmly in an empty margin during reading beats — never leave an I-beam sitting over text or fling the pointer off-screen.
+- **Cursor motion & visible clicks:** Use asymmetric Fitts’s-law easing (natural wrist acceleration + long soft homing deceleration), a subtle organic curved Bezier arc, distance-scaled duration (`0.48–0.85s`), brief hover settle (`0.18–0.30s`) before clicking, and natural click dwell (`~65–75ms`). Every screen transition must be visibly driven by a real mouse glide and click — never use invisible keyboard shortcuts (`Escape`, `Cmd+[`) to navigate back, and if the newly opened view places the next click target within ~20px of where the pointer already sits, glide the cursor into open whitespace during the reading beat so the subsequent move onto the next control is unmistakable. Park the cursor in empty padding/margins (not over hidden search fields or selectable code/hex blocks) so it stays a clean arrow and never shows a stray I-beam over text.
 - **Scrolling:** Model real trackpad momentum (brief finger ramp-in followed by exponential coast-to-stop deceleration), never linear or symmetric smoothstep scrolling.
 - **No unnecessary reverse scrolling:** Size the window so lists/buttons are visible without pre-scrolling, and ensure every scroll moves smoothly in **one** direction.
 - **Keep menus inside the frame:** Position the window on screen so native popovers/dropdowns open *inside* the capture region (e.g., lower on screen so bottom-bar menus pop upward into the window).
@@ -88,11 +88,11 @@ Map out **4–6 clear beats** before touching code:
 ### Step 5: Mandatory Visual & Technical QA
 Do not deliver the video until every check passes:
 - **`ffprobe` check:** Exact resolution (`1440×1080` for 4:3), exact `60/1` fps, `yuv420p`, exact target duration & frame count.
-- **Timeline frame inspection (1 fps across full video):**
+- **Timeline frame inspection (1–2 fps across full video):**
   - Opening frame is clean, balanced, and uncropped.
-  - Every clicked control (tabs, stops, buttons, menu items) is **visibly inside the frame** when clicked.
+  - Every screen transition has a visible mouse glide + click (no silent keyboard jumps or ~10px stationary clicks), and every clicked control (tabs, stops, buttons, back buttons, menu items) is **visibly inside the frame** when clicked.
   - Zero clipped headlines/URLs on the right edge.
-  - Zero reverse/upward scroll glitches or stray cursors resting on text.
+  - Zero reverse/upward scroll glitches or stray I-beam cursors resting on search fields or selectable text/code.
   - Hero text/code is comfortably readable at phone width.
 - **Loop check:** Verify frame `0` and frame `N-1` match visually and by PSNR (`> 40 dB`).
 - **Git hygiene:** Confirm temporary worktrees/build folders are removed and `main` is clean of demo-only edits.
