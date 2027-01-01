@@ -89,7 +89,7 @@ async function draw(i) {
   // On a plain ground the page fills the picture once the window is nearly as wide, and its edges go.
   const near = f.back.wallpaper ? 0 : smooth(ramp(c.s * f.window.width / W, .894, .968))
   if (f.back.wallpaper) $("#wall").style.transform = `translate(${c.gx}px,${c.gy}px) scale(${c.z})`
-  else document.body.style.background = colour(f.back.ground, f.back.page, Math.max(near, gone))
+  else document.body.style.background = colour(f.back.ground, f.back.page, Math.max(near, gone || 0))
   $("#win").style.transform = $("#shade").style.transform = place
   $("#win").style.opacity = 1 - gone; $("#shade").style.opacity = (1 - near) * (1 - gone); $("#veil").style.opacity = near
   document.querySelectorAll(".cap").forEach((e, j) => {

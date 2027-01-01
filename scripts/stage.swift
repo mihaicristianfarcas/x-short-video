@@ -153,6 +153,25 @@ func centre(_ r: CGRect) -> CGPoint { CGPoint(x: r.midX, y: r.midY) }
         post(.leftMouseDown, hand); Thread.sleep(forTimeInterval: 0.07); post(.leftMouseUp, hand)
     }
 
+    /// From where the hand is, with the button down all the way.
+    func drag(to end: CGPoint, taking takes: Double) throws {
+        try isStillOurs()
+        let start = hand
+        note(String(format: "drag %.0f %.0f", end.x - (try bounds.minX), end.y - (try bounds.minY)))
+        post(.leftMouseDown, hand)
+        defer { post(.leftMouseUp, hand) }
+        Thread.sleep(forTimeInterval: 0.07)
+        let began = now()
+        var beat = 0
+        while true {
+            let t = min(1, (now() - began) / takes), u = t * t * (3 - 2 * t)
+            hand = CGPoint(x: start.x + (end.x - start.x) * u, y: start.y + (end.y - start.y) * u)
+            post(.leftMouseDragged, hand)
+            if t >= 1 { break }
+            beat += 1; pause(until: began + Double(beat) / 120)
+        }
+    }
+
     /// Like two fingers on a trackpad: a short push, then it rolls out.
     func scroll(_ far: Double) throws {
         try isStillOurs()
@@ -173,7 +192,7 @@ func centre(_ r: CGRect) -> CGPoint { CGPoint(x: r.midX, y: r.midY) }
 
 struct Story {
     enum Target { case place(Double, Double), name(String) }
-    enum Act { case move(Target), click(Target), scroll(Double), end }
+    enum Act { case move(Target), click(Target), drag(Double, Double, Double), scroll(Double), end }
     var size: CGSize?, pointer = CGPoint(x: 40, y: 40), steps: [(at: Double, act: Act)] = []
 
     init(_ text: String) throws {
@@ -191,6 +210,7 @@ struct Story {
             switch (w[1], target) {
             case ("move", let t?): steps.append((at, .move(t)))
             case ("click", let t?): steps.append((at, .click(t)))
+            case ("drag", _): guard w.count == 5, let x = n[2], let y = n[3], let takes = n[4], takes > 0 else { throw wrong }; steps.append((at, .drag(x, y, takes)))
             case ("scroll", _): guard w.count == 3, let far = n[2] else { throw wrong }; steps.append((at, .scroll(far)))
             case ("end", _) where w.count == 2: steps.append((at, .end))
             default: throw wrong
@@ -230,11 +250,13 @@ extension Stage {
                 if hypot(again.x - hand.x, again.y - hand.y) > 4 { try glide(to: again, arriving: now()) }
                 pause(until: zero + at)
                 try click()
+            case .drag(let x, let y, let takes): pause(until: zero + at); try drag(to: place(.place(x, y)), taking: takes)
             case .scroll(let far): pause(until: zero + at); try scroll(far)
             case .end: pause(until: zero + at)
             }
             let late = now() - zero - at
             if case .scroll = act { continue }
+            if case .drag = act { continue }
             if late > 0.15 { note(String(format: "late by %.2f s, so leave more time before %.2f", late, at)) }
         }
         note("end")
