@@ -1,0 +1,11 @@
+# What the hand does, for stage.sh. Times in seconds, places in points from the top left of the window.
+# A click happens at its time, and the pointer sets off early enough. A move has arrived at its time.
+window 820 620
+pointer 640 560            # where it begins, and where a loop has to end
+
+1.6  click 120 200         # a place
+3.0  move 700 330          # out of the way of what is read now
+3.6  scroll 240
+5.6  click "Back"          # or a name from: stage.sh <app> list
+6.8  move 640 560
+8.0  end

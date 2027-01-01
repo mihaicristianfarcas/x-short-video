@@ -1,0 +1,132 @@
+<!doctype html><meta charset="utf-8">
+<!-- Draws one moment of a film: draw(frame). render.mjs gives it the film file and takes the pictures. -->
+<style>
+*{margin:0;box-sizing:border-box}
+body{overflow:hidden;position:relative;font-family:system-ui;-webkit-font-smoothing:antialiased}
+body>*{position:absolute;left:0;top:0;transform-origin:0 0}
+#win img{position:absolute;left:0;top:0}
+/* One pixel less all around: a capture has the system's own border there. */
+#win{overflow:hidden;clip-path:inset(1px round var(--corner))}
+#shade{border-radius:var(--corner);box-shadow:0 0 0 .5px rgb(0 0 0/.14),0 4px 12px rgb(0 0 0/.12),0 18px 48px rgb(0 0 0/.2)}
+/* Words keep their share of the picture's width, so they are as large on a phone in every format. --u is 1 pixel at 1440. */
+#veil{width:100%;height:calc(216*var(--u))}
+.cap{position:absolute;left:calc(100*var(--u));top:calc(66*var(--u));font:600 calc(68*var(--u))/calc(80*var(--u)) system-ui;letter-spacing:-.025em;white-space:nowrap}
+#end{width:100%;text-align:center}
+#end b{display:block;font:600 calc(84*var(--u))/calc(96*var(--u)) system-ui;letter-spacing:-.03em}
+#end span{display:block;margin-top:calc(24*var(--u));font:500 calc(38*var(--u))/calc(48*var(--u)) system-ui;letter-spacing:-.01em;opacity:.7}
+svg{overflow:visible}
+#zero{width:100%;height:100%}
+</style>
+<body>
+<img id="wall"><div id="shade"></div><div id="win"><img id="shot"></div><div id="veil"></div><div id="caps"></div>
+<svg id="mark"></svg><div id="end"><b></b><span></span></div>
+<svg id="hand" width="28" height="40" viewBox="0 0 14 20"><path d="M1 .8v14.9l3.5-3.3 2.2 5.2 2.5-1.05-2.2-5.1h4.9z" fill="#000" stroke="#fff" stroke-width="1.1" stroke-linejoin="round"/></svg>
+<img id="zero" hidden>
+<script>
+const $ = s => document.querySelector(s), FPS = 60
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, p) => a + (b - a) * p
+const ramp = (t, a, b) => clamp((t - a) / (b - a)), smooth = x => x * x * x * (x * (6 * x - 15) + 10), out = x => 1 - Math.pow(1 - x, 4)
+const colour = (a, b, p) => { const r = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)), x = r(a), y = r(b); return `rgb(${x.map((v, i) => mix(v, y[i], p).toFixed(1)).join(" ")})` }
+const tools = { clamp, mix, ramp, smooth, out, colour }
+let f, W, H, leave, last, camera = [], home
+
+/// Every frame's place of the window: how large one of its points is, and where its corner lies.
+function plan() {
+  const w = f.window, wall = !!f.back.wallpaper, s0 = .85 * W / w.width
+  home = { s: s0, x: (W - w.width * s0) / 2, y: (H - w.height * s0) / 2 }
+  // A wallpaper must never end inside the picture, so there the camera moves between edges (0 to 1). On a plain ground it
+  // moves between places of the window.
+  const aim = v => wall ? [Math.log(v.zoom), v.ax ?? .5, v.ay ?? .5] : [Math.log(v.scale), (W / 2 - v.x) / v.scale, (H / 2 - v.y) / v.scale]
+  const x = aim(f.views[0]), v = [0, 0, 0]
+  for (let i = 0; i <= f.seconds * FPS; i++) {
+    const to = f.views.findLast(k => k.at <= i / FPS), goal = aim(to), o = to.spring ?? 4, e = Math.exp(-o / FPS)
+    if (i) for (let j = 0; j < 3; j++) { const d = x[j] - goal[j], a = v[j] + o * d; x[j] = goal[j] + (d + a / FPS) * e; v[j] = (v[j] - o * a / FPS) * e }
+    const z = Math.exp(x[0])
+    if (wall) { const gx = -x[1] * (W * z - W), gy = -x[2] * (H * z - H); camera.push({ s: home.s * z, x: gx + home.x * z, y: gy + home.y * z, z, gx, gy }) }
+    else camera.push({ s: z, x: W / 2 - x[1] * z, y: H / 2 - x[2] * z })
+  }
+}
+
+/// Where the pointer is, in points of the window. How long a way takes follows from its length, unless `arrives` says it.
+function hand(t) {
+  let p = f.pointer.from
+  for (const h of f.pointer.hops) {
+    if (t < h.leaves) break
+    const dx = h.to[0] - p[0], dy = h.to[1] - p[1], d = Math.hypot(dx, dy) || 1
+    const ends = h.arrives ?? h.leaves + clamp(.32 + .14 * Math.log2(Math.max(16, d) / 14), .46, .88)
+    const u0 = ramp(t, h.leaves, ends), u = mix(smooth(u0), 1 - Math.pow(1 - u0, 3.2), .45 * Math.min(1, u0 / .35))
+    const b = 2.4 * u * (1 - u) * (h.bend ?? Math.min(38, d * .11))
+    p = [p[0] + dx * u - dy / d * b, p[1] + dy * u + dx / d * b]
+  }
+  return p
+}
+
+async function start(film, folder, frames) {
+  f = film; [W, H] = f.size; leave = f.ending?.at ?? Infinity; last = frames - 1
+  const at = p => p.startsWith("/") ? "file://" + p : `file://${folder}/${p}`
+  Object.assign(document.body.style, { width: W + "px", height: H + "px", color: f.text ?? "#15181C" })
+  document.documentElement.style.setProperty("--u", W / 1440 + "px")
+  document.documentElement.style.setProperty("--corner", (f.window.corner ?? 22) + "px")
+  for (const e of [$("#win"), $("#shade"), $("#shot")]) Object.assign(e.style, { width: f.window.width + "px", height: f.window.height + "px" })
+  if (f.back.wallpaper) { $("#wall").src = at(f.back.wallpaper); Object.assign($("#wall").style, { width: W + "px", height: H + "px", objectFit: "cover" }); await $("#wall").decode() }
+  else { $("#wall").remove(); $("#win").style.background = f.back.page }
+  for (const p of f.window.patches ?? []) {
+    const e = new Image; e.src = at(p.src); Object.assign(e.style, { left: (p.x ?? 0) + "px", top: (p.y ?? 0) + "px", width: p.width + "px", height: p.height + "px" }); $("#win").append(e); await e.decode()
+  }
+  $("#caps").append(...(f.captions ?? []).map(c => { const e = document.createElement("div"); e.className = "cap"; e.textContent = c.text; return e }))
+  if (f.back.page) $("#veil").style.background = `linear-gradient(${f.back.page} 82%,${f.back.page}00)`
+  $("#hand").style.transformOrigin = "2px 1px"
+  if (!f.pointer) $("#hand").remove()
+  if (f.ending) { $("#end b").textContent = f.ending.title; $("#end span").textContent = f.ending.line ?? ""; $("#end").style.top = (f.ending.top ?? H * .64) + "px" }
+  window.frame = n => at(`${f.frames}/${String(n).padStart(4, "0")}.png`)
+  plan(); await draw(0)
+}
+
+async function draw(i) {
+  const t = i / FPS, c = camera[i], img = $("#shot"), src = frame(Math.min(i, last, Math.round(Math.min(leave, 1e6) * FPS) + 20))
+  if (img.src !== src) { img.src = src; await img.decode() }
+  const gone = smooth(ramp(t, leave, leave + .34)), place = `translate(${c.x}px,${c.y}px) scale(${c.s})`
+  // On a plain ground the page fills the picture once the window is nearly as wide, and its edges go.
+  const near = f.back.wallpaper ? 0 : smooth(ramp(c.s * f.window.width / W, .894, .968))
+  if (f.back.wallpaper) $("#wall").style.transform = `translate(${c.gx}px,${c.gy}px) scale(${c.z})`
+  else document.body.style.background = colour(f.back.ground, f.back.page, Math.max(near, gone))
+  $("#win").style.transform = $("#shade").style.transform = place
+  $("#win").style.opacity = 1 - gone; $("#shade").style.opacity = (1 - near) * (1 - gone); $("#veil").style.opacity = near
+  document.querySelectorAll(".cap").forEach((e, j) => {
+    // The first one is there from the first frame, because X shows that one before anything plays.
+    const { from, to } = f.captions[j], on = from ? out(ramp(t, from + .06, from + .42)) : 1
+    e.style.opacity = on * (1 - ramp(t, to - .06, to + .06)); e.style.transform = `translateY(${(1 - on) * 14}px)`
+  })
+  if (f.pointer) {
+    const [x, y] = hand(t), press = Math.max(0, ...f.pointer.clicks.map(k => t < k - .06 || t > k + .22 ? 0 : t < k ? ramp(t, k - .06, k) : 1 - smooth(ramp(t, k + .07, k + .22))))
+    $("#hand").style.transform = `translate(${c.x + x * c.s - 2}px,${c.y + y * c.s - 1}px) scale(${clamp(.92 + .36 * (c.s - 1.5), .7, 1.5) * (1 - .1 * press)})`
+    $("#hand").style.opacity = 1 - ramp(t, leave - .1, leave + .15)
+  }
+  const since = t - leave
+  $("#mark").style.display = $("#end").style.display = since >= -.02 ? "" : "none"
+  if (since >= -.02) {
+    f.ending.draw?.({ t: since, camera: c, svg: $("#mark"), width: W, height: H, ...tools })
+    const first = f.ending.words ?? .4
+    ;[[$("#end b"), first, 18], [$("#end span"), first + .3, 14]].forEach(([e, s, far]) => { const p = out(ramp(since, s, s + .5)); e.style.opacity = p * (e.tagName === "B" ? 1 : .7); e.style.transform = `translateY(${(1 - p) * far}px)` })
+  }
+  if (!$("#zero").hidden) { const end = f.seconds - 1 / FPS, p = smooth(ramp(t, end - .6, end)); $("#zero").style.opacity = p > .999 ? 1 : p }
+}
+
+/// What can be seen without looking at a picture.
+function problems() {
+  const list = []
+  for (const t of f.pointer?.clicks ?? []) {
+    const [x, y] = hand(t), c = camera[Math.round(t * FPS)], px = c.x + x * c.s, py = c.y + y * c.s
+    if (px < 0 || py < 0 || px > W - 20 || py > H - 30) list.push(`the click at ${t} s is outside the picture`)
+    if (!f.pointer.hops.some(h => h.leaves < t && Math.hypot(hand(t)[0] - h.to[0], hand(t)[1] - h.to[1]) < 1)) list.push(`at ${t} s the pointer clicks before it has arrived`)
+  }
+  for (const [t, x, y] of f.clicks ?? []) {
+    const c = camera[Math.round(t * FPS)], px = c.x + x * c.s, py = c.y + y * c.s
+    if (px < 0 || py < 0 || px > W - 20 || py > H - 30) list.push(`the click at ${t} s is outside the picture`)
+  }
+  document.querySelectorAll(".cap").forEach(e => { if (e.offsetLeft + e.offsetWidth > W * .96) list.push(`"${e.textContent}" is too long for one line`) })
+  for (const e of [$("#end b"), $("#end span")]) { const r = document.createRange(); r.selectNodeContents(e); const was = $("#end").style.display; $("#end").style.display = ""; if (r.getBoundingClientRect().width > W * .92) list.push(`"${e.textContent}" is too wide`); $("#end").style.display = was }
+  if (f.pointer && !f.ending && Math.hypot(...hand(f.seconds).map((v, i) => v - f.pointer.from[i])) > 2) list.push("the pointer doesn’t come back to where it began, so the loop has a ghost of it")
+  return list
+}
+</script>

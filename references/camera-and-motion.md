@@ -1,5 +1,7 @@
 # Camera Math, Motion Physics & FFmpeg Pipeline
 
+`scripts/film.html` and `scripts/render.mjs` already do the camera, the drawn pointer, the dissolve, the colors and the encoding. `scripts/stage.swift` does the real pointer and the scrolling (sections 1 and 2). Read this to change them, or to rebuild them for another system.
+
 Stack-agnostic formulas and commands behind the `x-short-video` style. Implement the pointer/scroll driver and GPU compositor in whatever language fits the platform (Swift/CoreImage, Python/OpenGL/Metal, Node/WebGL, etc.).
 
 ---
@@ -115,7 +117,7 @@ Verify loop fidelity by comparing frame `0` and frame `N-1`:
 
 ```bash
 ffmpeg -y -i final.mp4 -vf "select=eq(n\,0)" -vframes 1 f_first.png
-ffmpeg -y -i final.mp4 -vf "select=eq(n\,1199)" -vframes 1 f_last.png
+ffmpeg -y -i final.mp4 -vf "select=eq(n\,899)" -vframes 1 f_last.png
 ffmpeg -i f_first.png -i f_last.png -lavfi "psnr" -f null - 2>&1 | grep -i psnr
 # Target: > 40 dB PSNR (visibly identical)
 ```

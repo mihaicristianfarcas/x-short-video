@@ -1,0 +1,13 @@
+# The hand in announcement.js, for stage.sh. Each click is beside the words, never on them.
+window 820 560
+pointer 600 500
+1.85  click 244 318        # the updater, beside its name so that it can be read
+2.85  move 560 430         # below the sentence
+4.70  click 622 272        # "sent 2.1 MB", which turns blue
+6.20  click 310 425        # the first request
+7.15  move 800 400         # out of the picture, and still over what scrolls
+7.20  scroll 240
+10.20 click 108 533        # Block, at its edge so that the word can be read
+11.25 click 192 498        # Everything from updater, until I allow it
+12.05 move 500 470         # off the message
+13.60 end
