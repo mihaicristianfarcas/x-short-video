@@ -1,0 +1,264 @@
+<!doctype html><meta charset=utf-8><title>Cut the line</title>
+<style>html,body{margin:0;height:100%;background:#F7F8F9;overflow:hidden}canvas{display:block;width:1440px;height:1080px;margin:auto;cursor:none;touch-action:none}</style>
+<canvas id=c></canvas>
+<script>
+// One app and everywhere it goes. Drag across a line to cut it, press the app to let them all grow back.
+// An example of a “one move” clip. The verb is “cut”. Opened in a browser it follows the pointer, and scripts/page.mjs calls
+// step() and plays `story` instead. Everything is a function of time and of fixed seeds, so each render is the same.
+const W = 1440, H = 1080, PAGE = "#F7F8F9", TEXT = "#15181C", MUTED = "#5D646D", FAINT = "#B4BBC2", DANGER = "#BD2923"
+const FONT = '-apple-system, "SF Pro Text", system-ui'
+const LOOP = 10.4, N = 72, SUB = 8, DT = 1 / 60 / SUB
+const APP = { x: 176, y: 540, size: 148 }, FROM = { x: 330, y: 540 }, BEND = 620, TO = 1010, PITCH = 105
+const SITES = ["ads.example", "tracker.example", "analytics.example", "pixel.example", "forecast.example", "location.example", "profile.example", "auction.example", "databroker.example"]
+const KEEP = 4
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = x => (x = clamp(x), x * x * (3 - 2 * x))
+const out = x => 1 - Math.pow(1 - clamp(x), 3)
+function noise(seed) { let a = seed * 7919 + 13; return () => (a = (a * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff }
+
+// MARK: Lines
+
+const lines = SITES.map((name, i) => {
+  const y = H / 2 + (i - KEEP) * PITCH, rest = []
+  const at = t => { const m = 1 - t, mid = (FROM.x + BEND) / 2; return [m*m*m*FROM.x + 3*m*m*t*mid + 3*m*t*t*mid + t*t*t*BEND, m*m*m*FROM.y + 3*m*m*t*FROM.y + 3*m*t*t*y + t*t*t*y] }
+  const fine = []
+  for (let k = 0; k <= 200; k++) fine.push(at(k / 200))
+  fine.push([TO, y])
+  const far = [0]
+  for (let k = 1; k < fine.length; k++) far.push(far[k - 1] + Math.hypot(fine[k][0] - fine[k-1][0], fine[k][1] - fine[k-1][1]))
+  const length = far.at(-1)
+  for (let k = 0, j = 0; k < N; k++) {
+    const s = length * k / (N - 1)
+    while (j < far.length - 2 && far[j + 1] < s) j++
+    const u = (s - far[j]) / (far[j + 1] - far[j])
+    rest.push([fine[j][0] + (fine[j+1][0] - fine[j][0]) * u, fine[j][1] + (fine[j+1][1] - fine[j][1]) * u])
+  }
+  // What it sends, in bursts. The pattern comes round once in a loop, so the last frame is the first one.
+  const next = noise(i + 3), step = 15, count = 176, bars = []
+  let left = 0, loud = 0
+  for (let k = 0; k < count; k++) {
+    if (left-- <= 0) { loud = loud ? 0 : 0.45 + next() * 0.55; left = loud ? 4 + next() * 9 : 2 + next() * 5 }
+    bars.push(loud ? { up: loud * (0.35 + 0.65 * next()), down: loud * (0.25 + 0.6 * next()) } : null)
+  }
+  return { i, name, y, rest, length, bars, step, span: step * count, isBad: i !== KEEP,
+    p: rest.map(r => [...r]), v: rest.map(() => [0, 0]), whole: true, grown: 1, growing: null, pieces: [], push: null, lit: 1, pop: 0, gone: 0 }
+})
+let bits = [], t = 0, cutCount = 0, appPress = 0, originPop = 0
+const isUp = l => l.whole
+
+function snap(l, k, dir) {
+  l.whole = false; l.push = null; l.cutAt = t; cutCount++
+  const piece = (from, to, pin) => {
+    const p = [], v = []
+    for (let j = from; j <= to; j++) { p.push([...l.p[j]]); v.push([...l.v[j]]) }
+    return { p, v, pin, seg: l.length / (N - 1), age: 0, life: 0.5 }
+  }
+  const a = piece(0, k, 0), b = piece(k + 1, N - 1, N - 2 - k)
+  // The ends whip away from the blade, and go a little with it.
+  for (const [q, away] of [[a, -1], [b, 1]]) q.p.forEach((_, j) => {
+    const d = Math.abs(j - (away < 0 ? q.p.length - 1 : 0)), w = Math.exp(-d * d / 50)
+    q.v[j][0] += away * 500 * w; q.v[j][1] += dir * 620 * w
+  })
+  l.pieces = [a, b]
+  // What was on its way falls off.
+  eachBar(l, (x, y, angle, up, down, s) => {
+    const near = Math.exp(-Math.pow((x - l.p[k][0]) / 160, 2)), r = noise(Math.round(s) + l.i * 31)
+    bits.push({ x, y, angle, up, down, vx: (x < l.p[k][0] ? -1 : 1) * (40 + 190 * near) * (0.5 + r()), vy: dir * 150 * near - 60 - 130 * r(), spin: (r() - 0.5) * 9, age: 0, life: 0.5 + 0.2 * r(), color: l.isBad ? DANGER : TEXT })
+  })
+  // The others feel it.
+  for (const o of lines) if (o.whole && o !== l) {
+    const d = Math.abs(o.i - l.i); if (d > 2) continue
+    o.v.forEach((v, j) => v[1] += (l.i < o.i ? 1 : -1) * 190 / (d * d) * Math.exp(-Math.pow((o.rest[j][0] - l.p[k][0]) / 90, 2)))
+  }
+}
+
+function regrow() { let n = 0; for (const l of lines) if (!l.whole && !l.growing) { l.growing = { age: -0.045 * n++ }; l.pieces = []; l.grown = 0; l.p = l.rest.map(r => [...r]) } if (n) originPop = 1 }
+
+function simulate() {
+  for (const l of lines) {
+    if (l.growing) {
+      l.growing.age += DT
+      l.grown = out(l.growing.age / 0.6)
+      if (l.growing.age > 0.6) {
+        l.growing = null; l.grown = 1; l.whole = true; l.pop = 1; l.cutAt = null
+        l.p = l.rest.map(r => [...r]); l.v = l.rest.map((_, j) => [0, 0])
+      } else if (l.growing.age > 0.3 && !l.growing.told) { l.growing.told = true; l.pop = 1 }
+    }
+    l.lit += ((l.whole || (l.growing && l.growing.age > 0.25) ? 1 : 0) - l.lit) * (1 - Math.exp(-DT * 16))
+    l.pop *= Math.exp(-DT * 8)
+    if (l.whole) {
+      for (let k = 1; k < N - 1; k++) for (const a of [0, 1]) {
+        const d = l.p[k][a] - l.rest[k][a], dl = l.p[k-1][a] - l.rest[k-1][a], dr = l.p[k+1][a] - l.rest[k+1][a]
+        l.v[k][a] += ((dl + dr - 2 * d) * 52000 - d * 420 - l.v[k][a] * 7) * DT
+      }
+      for (let k = 1; k < N - 1; k++) for (const a of [0, 1]) l.p[k][a] += l.v[k][a] * DT
+      if (l.push) {
+        const depth = l.push.dir * (pointer.y - l.push.y)
+        if (!pointer.down || depth < -6) l.push = null
+        else if (depth > 24) snap(l, l.push.k, l.push.dir)
+        else for (let k = 1; k < N - 1; k++) {
+          const w = Math.exp(-Math.pow((l.rest[k][0] - l.push.x) / 70, 2)), to = l.rest[k][1] + l.push.dir * depth * w
+          if (w > 0.05) { l.p[k][1] += (to - l.p[k][1]) * w; l.v[k][1] *= 1 - w }
+        }
+      }
+    }
+    for (const q of l.pieces) {
+      q.age += DT
+      const seg = q.seg * (1 - smooth(q.age / q.life) * 0.999), last = q.p.map(p => [...p])
+      q.p.forEach((p, j) => { if (j !== q.pin) { q.v[j][1] += 1500 * DT; p[0] += q.v[j][0] * DT; p[1] += q.v[j][1] * DT } })
+      for (let n = 0; n < 24; n++) for (let m = 0; m < q.p.length - 1; m++) {
+        const j = q.pin === 0 ? m : q.p.length - 2 - m, a = q.p[j], b = q.p[j + 1], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy)
+        if (d <= seg || d < 1e-6) continue
+        const f = (d - seg) / d, wa = j === q.pin ? 0 : j + 1 === q.pin ? 1 : 0.5
+        a[0] += dx * f * wa; a[1] += dy * f * wa; b[0] -= dx * f * (1 - wa); b[1] -= dy * f * (1 - wa)
+      }
+      for (const p of q.p) p[0] = clamp(p[0], FROM.x, TO) // never over the names
+      q.p.forEach((p, j) => { const keep = Math.exp(-DT * 5); for (const a of [0, 1]) q.v[j][a] = clamp((p[a] - last[j][a]) / DT, -3200, 3200) * keep })
+      if (q.age >= q.life && !q.done) { q.done = true; if (q.pin === 0) originPop = Math.max(originPop, 0.5); else l.pop = 0.6 }
+    }
+    l.pieces = l.pieces.filter(q => !q.done)
+  }
+  for (const b of bits) { b.age += DT; b.vy += 1700 * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.angle += b.spin * DT }
+  bits = bits.filter(b => b.age < b.life)
+  originPop *= Math.exp(-DT * 9)
+  appPress += ((pointer.down && onApp(pointer) ? 1 : 0) - appPress) * (1 - Math.exp(-DT * 30))
+  t += DT
+}
+
+// MARK: The hand
+
+const pointer = { x: 1180, y: 1010, down: false }, trail = []
+const onApp = p => Math.abs(p.x - APP.x) < APP.size / 2 && Math.abs(p.y - APP.y) < APP.size / 2
+function moved(x, y, down) {
+  const before = { ...pointer }
+  Object.assign(pointer, { x, y, down })
+  if (down && !before.down && onApp(pointer)) regrow()
+  // Which side of each line the hand is on. Asked of the line as it is now, so one that still trembles can't slip past.
+  for (const l of lines) {
+    const was = l.side; l.side = 0
+    if (!l.whole || l.push) continue
+    const k = l.p.findIndex((p, j) => j > 1 && j < N - 3 && p[0] <= x && l.p[j + 1][0] > x)
+    if (k < 0) continue
+    const [ax, ay] = l.p[k], [bx, by] = l.p[k + 1], on = ay + (by - ay) * (x - ax) / (bx - ax)
+    l.side = y >= on ? 1 : -1
+    if (down && before.down && was && was !== l.side) l.push = { k, x, y: on, dir: l.side }
+  }
+}
+
+// Where the hand is: time, place, whether the button is down on the way there, and how far the way bows.
+const story = [
+  [0.00, 1180, 1010], [0.30, 1180, 1010], [0.95, 800, 596, 0, 30],
+  [1.25, 800, 596], [1.56, 766, 716, 1, -8],                 // location
+  [2.00, 766, 716], [2.62, 850, 486, 0, 60],
+  [2.90, 850, 486], [3.20, 880, 374, 1, 8],                  // pixel, the other way
+  [3.62, 880, 374], [3.98, 860, 376, 0, 0], [4.50, 742, 62, 1, 34],      // the three above, in one stroke
+  [5.00, 742, 62], [5.78, 900, 690, 0, -190],
+  [6.02, 900, 690], [6.44, 764, 1022, 1, -40],               // the three below, faster
+  [7.35, 764, 1022], [8.20, 190, 560, 0, 90],
+  [8.42, 190, 560], [8.52, 190, 560, 1], [9.00, 190, 560], [9.95, 1180, 1010, 0, -60], [LOOP, 1180, 1010]
+]
+const jerk = x => x * x * x * (10 - 15 * x + 6 * x * x)
+function hand(time) {
+  let k = 1
+  while (k < story.length - 1 && story[k][0] <= time) k++
+  const [t0, x0, y0] = story[k - 1], [t1, x1, y1, down = 0, bow = 0] = story[k]
+  const u = clamp((time - t0) / (t1 - t0)), e = down && bow ? 0.35 * u + 0.65 * jerk(u) : jerk(u), d = Math.hypot(x1 - x0, y1 - y0) || 1, b = Math.sin(Math.PI * e) * bow
+  return [x0 + (x1 - x0) * e - (y1 - y0) / d * b, y0 + (y1 - y0) * e + (x1 - x0) / d * b, !!down]
+}
+
+// MARK: Drawing
+
+const canvas = document.getElementById("c"), g = canvas.getContext("2d"), scale = window.devicePixelRatio || 1
+canvas.width = W * scale; canvas.height = H * scale
+
+function eachBar(l, draw) {
+  const shift = (t / LOOP) * l.span
+  for (let k = 0; k < l.bars.length; k++) {
+    const bar = l.bars[k]; if (!bar) continue
+    const s = (k * l.step + shift) % l.span; if (s > l.length) continue
+    const size = smooth((s - 250) / 150) * smooth((l.length - s - 14) / 50) * smooth((l.grown * l.length - s) / 90); if (size < 0.02) continue
+    const f = s / l.length * (N - 1), j = Math.min(N - 2, Math.floor(f)), u = f - j, a = l.p[j], b = l.p[j + 1]
+    draw(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, Math.atan2(b[1] - a[1], b[0] - a[0]), bar.up * 30 * size, bar.down * 30 * size, k * l.step)
+  }
+}
+function drawBar(x, y, angle, up, down, color, alpha = 1) {
+  g.save(); g.translate(x, y); g.rotate(angle); g.fillStyle = color
+  g.globalAlpha = alpha; g.fillRect(-4, -5 - up, 8, up)
+  g.globalAlpha = alpha * 0.45; g.fillRect(-4, 5, 8, down); g.restore()
+}
+function path(p, end = p.length - 1) {
+  g.beginPath(); g.moveTo(...p[0])
+  const whole = Math.floor(end)
+  for (let k = 1; k < whole; k++) g.quadraticCurveTo(p[k][0], p[k][1], (p[k][0] + p[k+1][0]) / 2, (p[k][1] + p[k+1][1]) / 2)
+  const a = p[whole], b = p[Math.min(whole + 1, p.length - 1)], u = end - whole
+  g.lineTo(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u); g.stroke()
+}
+const mix = (a, b, u) => { const h = s => [1, 3, 5].map(k => parseInt(s.slice(k, k + 2), 16)), x = h(a), y = h(b); return `rgb(${x.map((v, k) => Math.round(v + (y[k] - v) * u))})` }
+const dot = (x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill() }
+
+function draw() {
+  g.setTransform(scale, 0, 0, scale, 0, 0); g.globalAlpha = 1
+  g.fillStyle = PAGE; g.fillRect(0, 0, W, H)
+  g.lineCap = g.lineJoin = "round"
+  for (const l of [...lines].sort((a, b) => a.isBad - b.isBad)) {
+    const color = l.isBad ? DANGER : TEXT
+    g.strokeStyle = color; g.lineWidth = 4.5
+    if (l.whole) path(l.p); else if (l.growing && l.grown > 0.004) path(l.rest, l.grown * (N - 1))
+    for (const q of l.pieces) path(q.p)
+    if (l.whole || l.growing) eachBar(l, (x, y, angle, up, down) => drawBar(x, y, angle, up, down, color))
+    dot(TO, l.y, 9 * (0.72 + 0.28 * l.lit) * (1 + 0.5 * l.pop), mix(FAINT, color, l.lit))
+    g.font = `500 38px ${FONT}`; g.textBaseline = "middle"; g.textAlign = "left"
+    g.fillStyle = mix(FAINT, TEXT, l.lit); g.fillText(l.name, TO + 34, l.y + 1)
+  }
+  for (const b of bits) drawBar(b.x, b.y, b.angle, b.up, b.down, b.color, 1 - smooth((b.age / b.life - 0.35) / 0.65))
+  dot(FROM.x, FROM.y, 11 * (1 + 0.45 * originPop), TEXT)
+  app()
+  blade(); arrow()
+}
+function app() {
+  const s = APP.size * (1 - 0.05 * appPress), x = APP.x - s / 2, y = APP.y - s / 2
+  g.save(); g.beginPath(); g.roundRect(x, y, s, s, s * 0.235); g.clip()
+  const sky = g.createLinearGradient(0, y, 0, y + s); sky.addColorStop(0, "#2F86E0"); sky.addColorStop(1, "#7CC0F5")
+  g.fillStyle = sky; g.fillRect(x, y, s, s)
+  dot(x + s * 0.37, y + s * 0.38, s * 0.17, "#FFD24A")
+  g.fillStyle = "#fff"; g.beginPath()
+  g.arc(x + s * 0.40, y + s * 0.62, s * 0.13, 0, 7); g.arc(x + s * 0.57, y + s * 0.53, s * 0.175, 0, 7); g.arc(x + s * 0.74, y + s * 0.63, s * 0.12, 0, 7); g.rect(x + s * 0.40, y + s * 0.6, s * 0.34, s * 0.15); g.fill()
+  g.restore()
+  g.textAlign = "center"; g.textBaseline = "alphabetic"
+  g.fillStyle = TEXT; g.font = `600 40px ${FONT}`; g.fillText("Weather", APP.x, APP.y + 128)
+  const n = lines.filter(l => l.whole || (l.growing && l.growing.age > 0.25)).length
+  g.fillStyle = MUTED; g.font = `400 32px ${FONT}`; g.fillText(`${n} ${n === 1 ? "connection" : "connections"}`, APP.x, APP.y + 174)
+}
+function blade() {
+  for (let k = 1; k < trail.length; k++) {
+    const a = trail[k - 1], b = trail[k]; if (!a.down || !b.down) continue
+    const u = clamp(1 - (t - b.t) / 0.13); if (!u) continue
+    g.strokeStyle = TEXT; g.globalAlpha = 0.85 * u; g.lineWidth = 7 * u; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke()
+  }
+  g.globalAlpha = 1
+}
+function arrow() {
+  g.save(); g.translate(pointer.x, pointer.y); g.scale(2.5 * (pointer.down ? 0.94 : 1), 2.5 * (pointer.down ? 0.94 : 1))
+  const p = new Path2D("M0 0 L0 16.2 L3.9 12.6 L6.5 18.6 L9.2 17.4 L6.7 11.6 L11.9 11.4 Z")
+  g.shadowColor = "rgba(0,0,0,.28)"; g.shadowBlur = 5 * scale; g.shadowOffsetY = 2 * scale
+  g.strokeStyle = "#fff"; g.lineWidth = 2.2; g.stroke(p); g.shadowColor = "transparent"; g.fillStyle = "#000"; g.fill(p); g.restore()
+}
+
+/// One frame on. With a story, the hand comes from there.
+function step(isPlayed) {
+  for (let k = 0; k < SUB; k++) {
+    if (isPlayed) moved(...hand(t))
+    simulate()
+    if (k % 2) trail.push({ ...pointer, t })
+  }
+  while (trail.length && t - trail[0].t > 0.2) trail.shift()
+}
+if (!location.hash.includes("render")) {
+  let last = performance.now(), owed = 0
+  const at = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height] }
+  for (const name of ["pointermove", "pointerdown", "pointerup"]) addEventListener(name, e => { const all = e.getCoalescedEvents?.() ?? []; for (const one of all.length ? all : [e]) moved(...at(one), e.buttons > 0) })
+  const fit = () => { const s = Math.min(1, innerWidth / W, innerHeight / H); canvas.style.width = W * s + "px"; canvas.style.height = H * s + "px" }
+  addEventListener("resize", fit); fit()
+  requestAnimationFrame(function beat(now) { owed += Math.min(0.1, (now - last) / 1000); last = now; while (owed >= 1 / 60) { step(false); owed -= 1 / 60 } draw(); requestAnimationFrame(beat) })
+}
+</script>

@@ -1,6 +1,6 @@
 ---
 name: x-short-video
-description: Create crisp, reproducible product videos for X (Twitter), 16 seconds at most, using real 2x Retina app captures, authentic 1.0x human pointer/trackpad motion and calm spring-physics camera zooms that stay readable on mobile. Makes a seamlessly looping demo on the official OS wallpaper by default, and a captioned announcement with a closing line when there is news to tell (a release, open sourcing, a launch). Use when asked to make a short X/social demo video, Screen Studio–style walkthrough, announcement video, or news-hook product clip for any desktop or web app. (For dramatic 3D cinema-lit trailers with music/SFX, use cinema-launch-video.)
+description: Create crisp, reproducible product videos for X (Twitter), 16 seconds at most, using real 2x Retina app captures, authentic 1.0x human pointer/trackpad motion and calm spring-physics camera zooms that stay readable on mobile. Makes a seamlessly looping demo on the official OS wallpaper by default, a captioned announcement with a closing line when there is news to tell (a release, open sourcing, a launch), and a “one move” clip, one satisfying interaction on one still screen, when the aim is reach. Use when asked to make a short X/social demo video, Screen Studio–style walkthrough, announcement video, or news-hook product clip for any desktop or web app. (For dramatic 3D cinema-lit trailers with music/SFX, use cinema-launch-video.)
 ---
 
 # X Short Video
@@ -9,19 +9,20 @@ Produce a reproducible, scroll-stopping, **60 fps** product video for X that fee
 
 ## Length: 16 Seconds at Most
 
-**Never longer than `16.0s`**, for either kind. `12–16s` is the sweet spot. `scripts/render.mjs` refuses a longer film. If the story doesn’t fit, leave a step out. Never speed anything up, and never cut the time people need to read.
+**Never longer than `16.0s`**, for any kind. `12–16s` is the sweet spot. `scripts/render.mjs` refuses a longer film. If the story doesn’t fit, leave a step out. Never speed anything up, and never cut the time people need to read.
 
-## Two Kinds
+## Three Kinds
 
-| | **Loop** (default) | **Announcement** |
-| :--- | :--- | :--- |
-| **When** | Everything, unless the next column clearly fits | There is news: a release, open sourcing, a launch. The person says “announce”, or the post is the news itself |
-| **Tells** | One workflow, shown | One story in 3–4 steps, then the news |
-| **Ground** | Official OS wallpaper, crisp | The app’s own page color, one step darker around the window |
-| **Words** | None on the picture | One caption per step |
-| **End** | Last frame is the first one | The news and one address, held for `2–3s` |
+| | **Loop** (default) | **Announcement** | **One move** |
+| :--- | :--- | :--- | :--- |
+| **When** | A demo of a workflow | There is news: a release, open sourcing, a launch. The person says “announce”, or the post is the news itself | The aim is reach: “go viral”, “like that post”, a detail people would want to try |
+| **Tells** | One workflow, shown | One story in 3–4 steps, then the news | Nothing. One interaction that feels good, done several times |
+| **Ground** | Official OS wallpaper, crisp | The app’s own page color, one step darker around the window | One plain, near-white (or near-black) color |
+| **Camera** | One glide in, one out | The same | Never moves |
+| **Words** | None on the picture | One caption per step | None. The post’s text is the caption |
+| **End** | Last frame is the first one | The news and one address, held for `2–3s` | Last frame is the first one |
 
-When unsure, make the loop. The style spec below is for both. What only an announcement does is in [Announcements](#announcements).
+When unsure, make the loop. The style spec below is for the first two. What only an announcement does is in [Announcements](#announcements), and a one move clip follows [One Move](#one-move), which wins wherever the two differ.
 
 ---
 
@@ -84,6 +85,44 @@ Only when there is news. Everything else in the style spec still holds: real app
 - **The ending is made from the product.** Something the viewer has been looking at becomes the mark: a line of the app runs on and turns into the icon, a list folds into the logo. Look for it before you write the storyboard, since the last step has to lead to it. If the product has nothing like that, let the app fade and the words come in. Never force it, and never use a logo sting that could belong to anyone.
 - **Then the news, in one sentence, and one address.** Hold both for `2–3s`. No list of features, no “Introducing”, no exclamation mark.
 - It doesn’t loop, so no dissolve. The end stands still instead.
+
+---
+
+## One Move
+
+For reach, not for explaining. It comes from three posts that were measured frame by frame, two that went far beyond their authors’ followers and one that didn’t. That is a small sample: treat this as a good first bet, not as a law.
+
+| | Went far (273 views per follower) | Went far (17) | Didn’t (0.3) |
+| :--- | :--- | :--- | :--- |
+| Length, format | 11.2 s, 4:3 | 11.4 s, 4:3 | 30.6 s, 16:9 |
+| Screens, camera | 1, still | 1, still | 4, flies between them |
+| Moved by | a pointer | a pointer | nobody |
+| Changes | 12, one a second | 6, one every 2 s | nearly always moving (71% of frames) |
+| Picture that changes at once | 0.4% | 0.7% | 1.1% |
+| The post | how it feels | “I designed …”, with a stake | a lesson |
+
+- **Few things on screen isn’t what they share.** The second one is dense, with about 60 labels. But nobody has to read them: one colored shape in the middle says everything. So ask “what does the eye follow?”, and not only “how much is there?”. One shape, and everything else gray.
+- **One verb.** Say the whole film in one: merge, cut, drain, fold. If it needs an “and then”, it’s a loop or an announcement.
+- **The verb changes a shape, not a state.** Two forms flow into one, a thick band becomes a thread. A toggle, a color change or a new page isn’t enough. Look closely at the `0.3–0.5s` of the change, because that is what people watch again: neighbors give way, the edge overshoots a little and settles.
+- **Cause and effect sit under the pointer.** The change starts within `0.1s` of the press and from that very spot. So the viewer feels the hand.
+- **Repeat it, and raise it.** Once to understand, once the other way round, then several in one stroke, then all at once (“Clear”, “Turn off all”). `6–12` changes in `9–12s`, with `0.3–1s` of stillness between them. In the longest pause nothing moves.
+- **One number counts along,** small and in a corner. It gives the play a meaning.
+- **Frame 0 already has the shape in it,** half done. Never an empty state, a title or a logo.
+- **The thing fills `85–95%` of the width.** No window buttons, no wallpaper, no frame within a frame, unless the window is the subject.
+- **Everybody knows the object.** A calendar needs no explanation. If yours needs one, find the everyday thing in it: a string, a tap, a switch.
+- **The product’s name isn’t in the film.** It goes into the first reply.
+- **The post is one line,** about how it feels or what is at stake, in the person’s own voice. Never a list of features and never a lesson.
+
+**It may be a prototype.** An interaction like this often doesn’t exist yet, so here a page built for the film is fine. Then the post has to say that it’s an idea (“what if blocking an app felt like this”), and must never show it as something the product does today. Better still, build it into the product first. `scripts/page.mjs` draws such a page frame by frame, so every frame is exact. [examples/one-move.html](./examples/one-move.html) is one to start from: lines that are cut with a stroke, with a string’s physics, a hand that follows a story, and a pattern that fits the loop. Open it in a browser and play with it, which is the quickest way to find out whether the verb feels good.
+
+```bash
+node $S/page.mjs one-move.html sheet look.png 0 1.5 3.4 6.8   # single moments
+node $S/page.mjs one-move.html clip.mp4                       # the film, and whether it loops
+```
+
+**Drawn large beats the real window here.** The same move was made both ways, as a page and filmed in the app, and the person chose the page: one app, one fan of lines, two sizes of text. A real window brings a header, other rows and small type along. When the names on screen are real, every one of them has to be true, with a source, and what nobody has seen stays out.
+
+**Before rendering, three tests.** Cover everything but the shape: does it still make sense? Shrink it to `390px`: does the eye know where to look? Play it three times in a row: would you watch it a fourth time? If not, the verb is wrong, and no polish helps.
 
 ---
 
