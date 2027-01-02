@@ -151,6 +151,22 @@ ffmpeg -y -i composited_prores.mov \
   -movflags +faststart -an final_x_demo.mp4
 ```
 
+### Direct Raw-RGBA FIFO Piping (Deterministic Offscreen Renders)
+When a native library or shader harness renders exact `60 fps` RGBA frames offscreen, pipe them directly into `ffmpeg` over a FIFO with zero intermediate PNG I/O. Launch `ffmpeg` directly in the background (not inside a subshell) so `$!` captures its real PID, and `wait "$FFMPEG_PID"` after the writer exits so `-movflags +faststart` finishes rewriting the `moov` atom cleanly:
+
+```bash
+mkfifo frames.rgba
+ffmpeg -y -f rawvideo -pixel_format rgba -video_size 1920x1080 -framerate 60 -i frames.rgba \
+  -vf "scale=out_range=tv:out_color_matrix=bt709,format=yuv420p" \
+  -c:v libx264 -preset slow -profile:v high -level 4.2 -crf 14 -maxrate 16M -bufsize 32M \
+  -color_primaries bt709 -color_trc bt709 -colorspace bt709 \
+  -movflags +faststart -an final_x_demo.mp4 &
+FFMPEG_PID=$!
+./offscreen_demo --out frames.rgba
+wait "$FFMPEG_PID"
+rm -f frames.rgba
+```
+
 ### Mandatory `ffprobe` Verification
 
 ```bash

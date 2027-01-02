@@ -1,6 +1,6 @@
 ---
 name: x-short-video
-description: Create crisp, reproducible product videos for X (Twitter), 16 seconds at most, using real 2x Retina app captures, authentic 1.0x human pointer/trackpad motion and calm spring-physics camera zooms that stay readable on mobile. Makes a seamlessly looping demo on the official OS wallpaper by default, a captioned announcement with a closing line when there is news to tell (a release, open sourcing, a launch), and a “one move” clip, one satisfying interaction on one still screen, when the aim is reach. Use when asked to make a short X/social demo video, Screen Studio–style walkthrough, announcement video, or news-hook product clip for any desktop or web app. (For dramatic 3D cinema-lit trailers with music/SFX, use cinema-launch-video.)
+description: Create crisp, reproducible product videos for X (Twitter), 16 seconds at most, using real 2x Retina app captures, authentic 1.0x human pointer/trackpad motion and calm spring-physics camera zooms that stay readable on mobile. Makes a seamlessly looping demo on the official OS wallpaper by default, a captioned announcement with a closing line when there is news to tell (a release, open sourcing, a launch), a “one move” clip on one still screen when the aim is reach, or a “macro cuts” reel of still, zoomed-in cuts for UI libraries, shaders, and component kits. Use when asked to make a short X/social demo video, Screen Studio–style walkthrough, announcement video, macro component reel, or news-hook product clip for any desktop, native, or web app. (For dramatic 3D cinema-lit trailers with music/SFX, use cinema-launch-video.)
 ---
 
 # X Short Video
@@ -9,20 +9,20 @@ Produce a reproducible, scroll-stopping, **60 fps** product video for X that fee
 
 ## Length: 16 Seconds at Most
 
-**Never longer than `16.0s`**, for any kind. `12–16s` is the sweet spot. `scripts/render.mjs` refuses a longer film. If the story doesn’t fit, leave a step out. Never speed anything up, and never cut the time people need to read.
+**Never longer than `16.0s`** by default (`12–16s` is the sweet spot; `scripts/render.mjs` refuses a longer film; only go up to `~18–20s` when the person explicitly asks for a longer cut reel). If the story doesn’t fit, leave a step out. Never speed anything up, and never cut the time people need to read.
 
-## Three Kinds
+## Four Kinds
 
-| | **Loop** (default) | **Announcement** | **One move** |
-| :--- | :--- | :--- | :--- |
-| **When** | A demo of a workflow | There is news: a release, open sourcing, a launch. The person says “announce”, or the post is the news itself | The aim is reach: “go viral”, “like that post”, a detail people would want to try |
-| **Tells** | One workflow, shown | One story in 3–4 steps, then the news | Nothing. One interaction that feels good, done several times |
-| **Ground** | Official OS wallpaper, crisp | The app’s own page color, one step darker around the window | One plain, near-white (or near-black) color |
-| **Camera** | One glide in, one out | The same | Never moves |
-| **Words** | None on the picture | One caption per step | None. The post’s text is the caption |
-| **End** | Last frame is the first one | The news and one address, held for `2–3s` | Last frame is the first one |
+| | **Loop** (default) | **Announcement** | **One move** | **Macro cuts** |
+| :--- | :--- | :--- | :--- | :--- |
+| **When** | A demo of a workflow | There is news: a release, open sourcing, a launch. The person says “announce”, or the post is the news itself | The aim is reach: “go viral”, “like that post”, a detail people would want to try | A UI library, shader, renderer, or component kit — or when asked for still, zoomed-in cuts in succession |
+| **Tells** | One workflow, shown | One story in 3–4 steps, then the news | Nothing. One interaction that feels good, done several times | `4–6` hard-cut vignettes (`2–3s` each), one component and one action per cut |
+| **Ground** | Official OS wallpaper, crisp | The app’s own page color, one step darker around the window | One plain, near-white (or near-black) color | Full-bleed scene that tests the material/component; no fake app chrome |
+| **Camera** | One glide in, one out | The same | Never moves | Still (`0` pan/zoom), hard cuts, tight macro scale (`2.5–3.5×`) |
+| **Words** | None on the picture | One caption per step | None. The post’s text is the caption | None — except the project’s name inside Frame 0’s effect when there is no app chrome |
+| **End** | Last frame is the first one | The news and one address, held for `2–3s` | Last frame is the first one | Return cut to Cut 1’s exact Frame 0 (no end card) |
 
-When unsure, make the loop. The style spec below is for the first two. What only an announcement does is in [Announcements](#announcements), and a one move clip follows [One Move](#one-move), which wins wherever the two differ.
+When unsure, make the loop. The style spec below is for the first two. What only an announcement does is in [Announcements](#announcements), a one move clip follows [One Move](#one-move), and a still-cut component reel follows [Macro Cuts](#macro-cuts), which win wherever they differ.
 
 ---
 
@@ -126,6 +126,18 @@ node $S/page.mjs one-move.html clip.mp4                       # the film, and wh
 
 ---
 
+## Macro Cuts
+
+For UI libraries, shaders, renderers, or multi-component craft demos where one workflow window hides the detail and one single move isn’t enough to show range.
+
+- **One component, one action, still camera.** Each cut runs `2.0–2.8s` at tight macro scale (`2.5–3.5×` logical scale) so the component fills the frame and reads clearly on a phone. Hold `0.2–0.3s` before moving so the eye lands on the control, perform one clear interaction at `1.0×`, hold `0.3–0.5s` after it settles, then hard-cut cleanly to the next scene.
+- **Frame 0 names the thing inside the medium — never a fake editor.** When a library or shader has no recognizable app chrome and the viewer needs to know what it is on Frame 0 (X’s frozen thumbnail), **never** put a fake dark IDE, code window, terminal splash, or title card on Frame 0. Instead, let the real material or effect act directly on the name on Frame 0 (already mid-state, e.g., a glass lens refracting the language or library name over the opening scene).
+- **No end card — loop via a return cut.** Pure craft reels feel sharper when they loop back cleanly. Make the final cut (`~1.5–2.0s`) return to Cut 1’s exact scene and glide the hero element back to its exact Frame 0 position so `last frame == first frame` naturally without a cross-dissolve hack.
+- **Render natively at macro scale when you own the renderer.** Rather than screen-capturing a small window and scaling it up, build a small isolated offscreen harness (in scratch or a demo branch, never on `main`) that drives the real library at output pixel resolution with high logical scale (e.g., `640×360 pt` @ `3×` → `1920×1080`, or `480×360 pt` @ `3×` → `1440×1080`), stepping exact `dt = 1/60` and piping raw RGBA frames straight to `ffmpeg` (see [references/camera-and-motion.md](./references/camera-and-motion.md)). Always inspect rendered frames after raising logical scale — larger `scale` changes physical pixel radii (`blur * scale`) and can push thin effects past shader/downsample thresholds.
+- **Macro zoom puts animation physics under a microscope.** Spring overshoot, wobble, or close recoil that feels harmless in a small window looks cartoonish at `3×` on a still camera. When macro inspection exposes bouncy or jarring settles in the real component, fix the component’s springs (on the feature/demo branch) rather than hiding it in post.
+
+---
+
 ## End-to-End Workflow
 
 The scripts do the pointer, the recording, camera, captions, loop, colors and encoding. You write two small files: the **story** (what the hand does, [examples/story.txt](./examples/story.txt) or [examples/announcement.txt](./examples/announcement.txt)) and the **film file** (what the camera does, [examples/loop.js](./examples/loop.js) or [examples/announcement.js](./examples/announcement.js)). Their comments explain every value.
@@ -175,9 +187,10 @@ Whichever it is: every click is a real click on the real app, and its exact time
 ### Step 5: Mandatory Visual & Technical QA
 Do not deliver the video until every check passes:
 - **What `render.mjs` says:** nothing with a `✗`. It checks the length, clicks that are outside the picture or come before the pointer, captions that are too wide, and the loop. Its line from `ffprobe` has the exact resolution (`1440,1080` for 4:3), `yuv420p`, `60/1`, a duration of **16 s or less**, and the frame count.
-- **Timeline frame inspection (1–2 fps across full video):**
+- **Timeline frame inspection (1–2 fps across full video, plus 8–15 fps on animated settles):**
   - Opening frame is clean, balanced, and uncropped.
   - Every screen transition has a visible mouse glide + click (no silent keyboard jumps or ~10px stationary clicks), and every clicked control (tabs, stops, buttons, back buttons, menu items) is **visibly inside the frame** when clicked.
+  - Scrub every animated open, close, and settle window at **`8–15 fps`**: a `1–2 fps` sheet completely hides `150–250 ms` overshoot, recoil hops, or mid-morph glitches.
   - Zero clipped headlines/URLs on the right edge.
   - Zero reverse/upward scroll glitches or stray I-beam cursors resting on search fields or selectable text/code.
   - Hero text/code is comfortably readable at phone width.
